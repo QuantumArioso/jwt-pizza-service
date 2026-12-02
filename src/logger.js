@@ -25,7 +25,7 @@ class Logger {
 
   dbLogger = (sql) => {
     const level = this.statusToLogLevel(200);
-    this.log(level, 'db', sql);
+    this.log(level, 'db', { query: sql });
   };
 
   factoryLogger = (req, res) => {

@@ -3,6 +3,7 @@ const os = require('os');
 
 const requests = Object.create(null);
 const endpointLatencies = Object.create(null);
+const http500Errors = Object.create(null);
 const activeUsers = new Set();
 const authenticationAttempts = { success: 0, failure: 0 };
 const pizzaMetrics = { sold: 0, failures: 0, revenue: 0, latency: 0, purchases: 0 };
@@ -11,8 +12,17 @@ setInterval(() => {
   Object.entries(requests).forEach(([endpoint, count]) => {
     const [method, ...pathParts] = endpoint.split(' ');
     sendMetricToGrafana('http_requests_per_minute', count, 'gauge', '1', {
-      method,
+      method: method.slice(1, -1),
       path: pathParts.join(' '),
+    });
+  });
+
+  Object.entries(http500Errors).forEach(([endpoint, count]) => {
+    const [method, ...pathParts] = endpoint.split(' ');
+    sendMetricToGrafana('http_500_errors_per_minute', count, 'gauge', '1', {
+      method: method.slice(1, -1),
+      path: pathParts.join(' '),
+      status_code: '500',
     });
   });
 
@@ -49,6 +59,9 @@ setInterval(() => {
   Object.keys(requests).forEach((endpoint) => {
     delete requests[endpoint];
   });
+  Object.keys(http500Errors).forEach((endpoint) => {
+    delete http500Errors[endpoint];
+  });
   Object.keys(endpointLatencies).forEach((endpoint) => {
     delete endpointLatencies[endpoint];
   });
@@ -68,6 +81,10 @@ function requestTracker(req, res, next) {
     current.total += latency;
     current.count += 1;
     endpointLatencies[endpoint] = current;
+
+    if (res.statusCode === 500) {
+      http500Errors[endpoint] = (http500Errors[endpoint] || 0) + 1;
+    }
   });
   next();
 }

@@ -12,6 +12,8 @@ class Logger {
         user: req.user ?? null,
         reqBody: JSON.stringify(req.body),
         resBody: JSON.stringify(resBody),
+        factoryReqBody: JSON.stringify(req.factoryReqBody),
+        factoryResBody: JSON.stringify(res.factoryResBody),
       };
       const level = this.statusToLogLevel(res.statusCode);
       this.log(level, 'http', logData);
@@ -33,6 +35,8 @@ class Logger {
         user: req.user ?? null,
         reqBody: JSON.stringify(req.body),
         resBody: JSON.stringify(resBody),
+        factoryReqBody: JSON.stringify(req.factoryReqBody),
+        factoryResBody: JSON.stringify(res.factoryResBody),
       };
       const level = this.statusToLogLevel(res.statusCode);
       this.log(level, 'factory', logData);

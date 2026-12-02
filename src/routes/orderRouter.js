@@ -116,10 +116,10 @@ orderRouter.post(
         body: body,
       });
       req.factoryReqBody = body;
-      res.factoryResBody = await r.json();
-      logger.factoryLogger(req, res);
-      
       const j = await r.json();
+      res.factoryResBody = j;
+      logger.factoryLogger(req, res);
+
       metrics.pizzaPurchase(r.ok, Date.now() - startedAt, price);
 
       if (r.ok) {

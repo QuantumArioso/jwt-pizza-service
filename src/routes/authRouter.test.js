@@ -21,6 +21,11 @@ test('login', async () => {
     expect(loginRes.body.user).toMatchObject(expectedUser);
 });
 
+test('login rejects a blank password', async () => {
+    const loginRes = await request(app).put('/api/auth').send({ email: testUser.email, password: '' });
+    expect(loginRes.status).toBe(404);
+});
+
 function expectValidJwt(potentialJwt) {
     expect(potentialJwt).toMatch(/^[a-zA-Z0-9\-_]*\.[a-zA-Z0-9\-_]*\.[a-zA-Z0-9\-_]*$/);
 }

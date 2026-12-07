@@ -9,6 +9,7 @@ const metrics = require('./metrics.js');
 const logger = require('./logger.js');
 
 const app = express();
+app.disable('x-powered-by');
 app.use(express.json());
 app.use(setAuthUser);
 app.use(logger.httpLogger);

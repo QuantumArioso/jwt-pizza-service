@@ -22,10 +22,15 @@ class DB {
   }
 
   async addMenuItem(item) {
+    const price = Number(item.price);
+    if (!Number.isFinite(price) || price <= 0) {
+      throw new StatusCodeError('menu price must be a positive number', 400);
+    }
+
     const connection = await this.getConnection();
     try {
-      const addResult = await this.query(connection, `INSERT INTO menu (title, description, image, price) VALUES (?, ?, ?, ?)`, [item.title, item.description, item.image, item.price]);
-      return { ...item, id: addResult.insertId };
+      const addResult = await this.query(connection, `INSERT INTO menu (title, description, image, price) VALUES (?, ?, ?, ?)`, [item.title, item.description, item.image, price]);
+      return { ...item, price, id: addResult.insertId };
     } finally {
       connection.end();
     }
@@ -180,15 +185,45 @@ class DB {
   }
 
   async addDinerOrder(user, order) {
+    if (!Array.isArray(order?.items) || order.items.length === 0) {
+      throw new StatusCodeError('order must contain at least one menu item', 400);
+    }
+
     const connection = await this.getConnection();
     try {
-      const orderResult = await this.query(connection, `INSERT INTO dinerOrder (dinerId, franchiseId, storeId, date) VALUES (?, ?, ?, now())`, [user.id, order.franchiseId, order.storeId]);
-      const orderId = orderResult.insertId;
-      for (const item of order.items) {
-        const menuId = await this.getID(connection, 'id', item.menuId, 'menu');
-        await this.query(connection, `INSERT INTO orderItem (orderId, menuId, description, price) VALUES (?, ?, ?, ?)`, [orderId, menuId, item.description, item.price]);
+      await connection.beginTransaction();
+      try {
+        const canonicalItems = [];
+        for (const item of order.items) {
+          const menuId = Number(item?.menuId);
+          if (!Number.isInteger(menuId) || menuId <= 0) {
+            throw new StatusCodeError('invalid menu item', 400);
+          }
+
+          const menuRows = await this.query(connection, `SELECT id, title, price FROM menu WHERE id=? FOR UPDATE`, [menuId]);
+          const menuItem = menuRows[0];
+          if (!menuItem) {
+            throw new StatusCodeError('unknown menu item', 400);
+          }
+
+          const price = Number(menuItem.price);
+          if (!Number.isFinite(price) || price <= 0) {
+            throw new StatusCodeError('menu item has an invalid price', 400);
+          }
+          canonicalItems.push({ menuId: menuItem.id, description: menuItem.title, price });
+        }
+
+        const orderResult = await this.query(connection, `INSERT INTO dinerOrder (dinerId, franchiseId, storeId, date) VALUES (?, ?, ?, now())`, [user.id, order.franchiseId, order.storeId]);
+        const orderId = orderResult.insertId;
+        for (const item of canonicalItems) {
+          await this.query(connection, `INSERT INTO orderItem (orderId, menuId, description, price) VALUES (?, ?, ?, ?)`, [orderId, item.menuId, item.description, item.price]);
+        }
+        await connection.commit();
+        return { ...order, items: canonicalItems, id: orderId };
+      } catch (error) {
+        await connection.rollback();
+        throw error;
       }
-      return { ...order, id: orderId };
     } finally {
       connection.end();
     }
